@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>情報Ⅰ：ランダムウォーク（お菓子の推移）シミュレーター</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --accent: #0f766e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 16px 24px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+    header p {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    @media (min-width: 960px) {
+      .container {
+        grid-template-columns: 1.4fr 1fr;
+        align-items: start;
+      }
+      .full-width {
+        grid-column: 1 / -1;
+      }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      border-left: 4px solid var(--primary);
+      padding-left: 10px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .control-item {
+      background: #f1f5f9;
+      padding: 10px 12px;
+      border-radius: 8px;
+    }
+    .control-item label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    .control-item input[type="range"] {
+      width: 100%;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+    button:hover { background: #f1f5f9; }
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    button.primary:hover { background: var(--primary-hover); }
+    button.active {
+      background: #1e293b;
+      color: #fff;
+      border-color: #1e293b;
+    }
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 360px;
+    }
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      display: none;
+      z-index: 10;
+      white-space: nowrap;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 10px;
+      font-size: 0.82rem;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch {
+      width: 14px;
+      height: 4px;
+      border-radius: 2px;
+    }
+    .turn-slider-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 0.85rem;
+    }
+    .turn-slider-box input[type="range"] { flex: 1; }
+
+    /* Stats */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .stat-box .label {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .stat-box .val {
+      font-size: 1.15rem;
+      font-weight: bold;
+      margin-top: 2px;
+    }
+    .toggle-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 0.85rem;
+    }
+    .toggle-box label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: bold;
+      color: #991b1b;
+      cursor: pointer;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 7px 6px;
+      text-align: center;
+    }
+    th {
+      background: #f1f5f9;
+      font-weight: 600;
+    }
+    .err-diff {
+      color: var(--danger);
+      font-weight: bold;
+      font-size: 0.78rem;
+      display: block;
+    }
+
+    /* Code panel */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    pre.code-block {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 14px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84rem;
+      line-height: 1.65;
+      margin: 0;
+    }
+    .blank-btn {
+      display: inline-block;
+      background: #facc15;
+      color: #0f172a;
+      font-weight: bold;
+      padding: 0 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      border: none;
+      font-family: inherit;
+      font-size: 0.82rem;
+    }
+    .blank-btn.revealed {
+      background: #34d399;
+      color: #064e3b;
+    }
+    .answer-note {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #eff6ff;
+      border-left: 4px solid var(--primary);
+      border-radius: 6px;
+      font-size: 0.85rem;
+      min-height: 44px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>大学入学共通テスト「情報Ⅰ」試作問題 第3問 シミュレーター</h1>
+  <p>コイン投げによるランダムウォーク（お菓子の個数推移）と統計量計算プログラムの可視化</p>
+</header>
+
+<div class="container">
+  <!-- 左側：グラフ＆コントロール -->
+  <section class="card">
+    <h2>図1・図2：お菓子の個数の推移シミュレーション</h2>
+
+    <div class="controls">
+      <div class="control-item">
+        <label><span>参加者数 (people)</span><span id="lbl-people">5人</span></label>
+        <input type="range" id="inp-people" min="2" max="8" value="5" />
+      </div>
+      <div class="control-item">
+        <label><span>コイン投げ回数 (turns)</span><span id="lbl-turns">100回</span></label>
+        <input type="range" id="inp-turns" min="20" max="150" step="10" value="100" />
+      </div>
+      <div class="control-item">
+        <label><span>初期所持数 (start_snack)</span><span id="lbl-snack">10個</span></label>
+        <input type="range" id="inp-snack" min="1" max="30" value="10" />
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="primary" id="btn-rerun">🎲 シミュレーション再実行</button>
+      <button id="btn-play">▶ アニメーション再生</button>
+      <button id="btn-step">+1ステップ</button>
+      <button id="btn-reset">⏮ 0回目へ</button>
+      <button id="btn-all">⏭ 全表示</button>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="chart"></canvas>
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+
+    <div class="turn-slider-box">
+      <span>表示ターン: <strong id="lbl-current-turn">100</strong> 回目</span>
+      <input type="range" id="inp-current-turn" min="0" max="100" value="100" />
+    </div>
+
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <!-- 右側：統計量＆問3検証 -->
+  <section class="card">
+    <h2>図3・図4：統計量と「問3」の検証</h2>
+
+    <div class="summary-grid">
+      <div class="stat-box">
+        <div class="label">全体最大 (all_max)</div>
+        <div class="val" id="stat-all-max">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">全体最小 (all_min)</div>
+        <div class="val" id="stat-all-min">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">最大振れ幅 (図3: best_p)</div>
+        <div class="val" id="stat-best-range">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">最終所持数1位 (図4: best_p)</div>
+        <div class="val" id="stat-best-final">-</div>
+      </div>
+    </div>
+
+    <div class="toggle-box">
+      <label>
+        <input type="checkbox" id="chk-t1" />
+        【問3 検証】t = 1 から最大・最小を計算する（誤答パターン）
+      </label>
+      <div style="font-size: 0.78rem; color: #7f1d1d; margin-top: 4px;">
+        ※オンにすると開始時点(t=0)の初期値を除いて計算し、正しい値とのズレを赤字で表示します。
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>参加者</th>
+          <th>最大値<br>(P_max)</th>
+          <th>最小値<br>(P_min)</th>
+          <th>振れ幅<br>(Range_v)</th>
+          <th>最終所持数<br>(turns回目)</th>
+        </tr>
+      </thead>
+      <tbody id="stats-tbody"></tbody>
+    </table>
+  </section>
+
+  <!-- 下部：擬似コード＆穴埋め確認 -->
+  <section class="card full-width">
+    <h2>プログラム（DNCL風擬似コード）と空欄［ア］〜［ケ］の確認</h2>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="fig2">図2：シミュレーション本体（問1）</button>
+      <button class="tab-btn" data-tab="fig3">図3：統計量の計算（問2）</button>
+      <button class="tab-btn" data-tab="fig4">図4：最終所持数の最大値（問4）</button>
+      <button id="btn-reveal-all" style="margin-left:auto;">すべての空欄を開く／閉じる</button>
+    </div>
+
+    <div id="code-container"></div>
+    <div class="answer-note" id="answer-note">
+      💡 黄色の空欄ボタン（<strong>ア</strong>〜<strong>ケ</strong>）をクリックすると、正解と解説が表示されます。
+    </div>
+  </section>
+</div>
+
+<script>
+  const COLORS = [
+    "#2563eb", "#dc2626", "#16a34a", "#d97706",
+    "#9333ea", "#0891b2", "#e11d48", "#4f46e5"
+  ];
+  const NAMES = ["参加者A", "参加者B", "参加者C", "参加者D", "参加者E", "参加者F", "参加者G", "参加者H"];
+
+  let people = 5;
+  let turns = 100;
+  let startSnack = 10;
+  let allData = [];
+  let currentTurn = 100;
+  let animId = null;
+
+  const canvas = document.getElementById("chart");
+  const ctx = canvas.getContext("2d");
+  const tooltip = document.getElementById("tooltip");
+
+  function runSimulation() {
+    stopAnim();
+    people = parseInt(document.getElementById("inp-people").value, 10);
+    turns = parseInt(document.getElementById("inp-turns").value, 10);
+    startSnack = parseInt(document.getElementById("inp-snack").value, 10);
+
+    document.getElementById("lbl-people").textContent = people + "人";
+    document.getElementById("lbl-turns").textContent = turns + "回";
+    document.getElementById("lbl-snack").textContent = startSnack + "個";
+
+    allData = [];
+    for (let p = 0; p < people; p++) {
+      const row = [startSnack];
+      let candy = startSnack;
+      for (let t = 0; t <= turns - 1; t++) {
+        if (candy > 0) {
+          const r = Math.random();
+          if (r < 0.5) {
+            candy = candy + 1;
+          } else {
+            candy = candy - 1;
+          }
+        }
+        row.push(candy);
+      }
+      allData.push(row);
+    }
+
+    const turnSlider = document.getElementById("inp-current-turn");
+    turnSlider.max = turns;
+    turnSlider.value = turns;
+    currentTurn = turns;
+    document.getElementById("lbl-current-turn").textContent = currentTurn;
+
+    renderLegend();
+    updateStats();
+    drawChart();
+  }
+
+  function renderLegend() {
+    const leg = document.getElementById("legend");
+    leg.innerHTML = "";
+    for (let p = 0; p < people; p++) {
+      const div = document.createElement("div");
+      div.className = "legend-item";
+      div.innerHTML = `<span class="swatch" style="background:${COLORS[p]}"></span><span>${NAMES[p]} (p=${p})</span>`;
+      leg.appendChild(div);
+    }
+    const bankruptLeg = document.createElement("div");
+    bankruptLeg.className = "legend-item";
+    bankruptLeg.innerHTML = `<span style="color:#dc2626;font-weight:bold;">✕</span><span>破産 (0個到達)</span>`;
+    leg.appendChild(bankruptLeg);
+  }
+
+  function drawChart() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const w = rect.width;
+    const h = rect.height;
+    const pad = { top: 24, right: 24, bottom: 36, left: 44 };
+    const plotW = w - pad.left - pad.right;
+    const plotH = h - pad.top - pad.bottom;
+
+    ctx.clearRect(0, 0, w, h);
+
+    let maxVal = Math.max(20, startSnack + 10);
+    for (let p = 0; p < people; p++) {
+      for (let t = 0; t <= turns; t++) {
+        if (allData[p][t] > maxVal) maxVal = allData[p][t];
+      }
+    }
+    maxVal = Math.ceil(maxVal / 5) * 5;
+
+    // Grid & Y-axis
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.fillStyle = "#64748b";
+    ctx.font = "12px sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+
+    const stepY = maxVal <= 25 ? 5 : 10;
+    for (let v = 0; v <= maxVal; v += stepY) {
+      const y = pad.top + plotH - (v / maxVal) * plotH;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(w - pad.right, y);
+      ctx.stroke();
+      ctx.fillText(v + "個", pad.left - 6, y);
+    }
+
+    // X-axis
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    const stepX = Math.max(10, Math.floor(turns / 10));
+    for (let t = 0; t <= turns; t += stepX) {
+      const x = pad.left + (t / turns) * plotW;
+      ctx.fillText(t, x, pad.top + plotH + 8);
+    }
+    ctx.fillText("(回)", w - 14, pad.top + plotH + 8);
+
+    // Lines
+    for (let p = 0; p < people; p++) {
+      ctx.strokeStyle = COLORS[p];
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      let bankruptTurn = -1;
+
+      for (let t = 0; t <= currentTurn; t++) {
+        const val = allData[p][t];
+        if (val === 0 && bankruptTurn === -1) bankruptTurn = t;
+        const x = pad.left + (t / turns) * plotW;
+        const y = pad.top + plotH - (val / maxVal) * plotH;
+        if (t === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Bankrupt X marker
+      if (bankruptTurn !== -1) {
+        const bx = pad.left + (bankruptTurn / turns) * plotW;
+        const by = pad.top + plotH;
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(bx - 5, by - 5);
+        ctx.lineTo(bx + 5, by + 5);
+        ctx.moveTo(bx + 5, by - 5);
+        ctx.lineTo(bx - 5, by + 5);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function updateStats() {
+    const useT1 = document.getElementById("chk-t1").checked;
+
+    // 全体最大・最小 (t=0..turns)
+    let allMax = allData[0][0];
+    let allMin = allData[0][0];
+    for (let p = 0; p < people; p++) {
+      for (let t = 0; t <= turns; t++) {
+        if (allData[p][t] >= allMax) allMax = allData[p][t];
+        if (allData[p][t] <= allMin) allMin = allData[p][t];
+      }
+    }
+    document.getElementById("stat-all-max").textContent = allMax + " 個";
+    document.getElementById("stat-all-min").textContent = allMin + " 個";
+
+    const tbody = document.getElementById("stats-tbody");
+    tbody.innerHTML = "";
+
+    const trueRanges = [];
+    const dispRanges = [];
+
+    for (let p = 0; p < people; p++) {
+      // 正解 (t=0から)
+      let tMax = allData[p][0];
+      let tMin = allData[p][0];
+      for (let t = 0; t <= turns; t++) {
+        if (allData[p][t] >= tMax) tMax = allData[p][t];
+        if (allData[p][t] <= tMin) tMin = allData[p][t];
+      }
+      const tRange = tMax - tMin;
+      trueRanges.push(tRange);
+
+      // 問3比較用 (t=1から)
+      let cMax = allData[p][1];
+      let cMin = allData[p][1];
+      for (let t = 1; t <= turns; t++) {
+        if (allData[p][t] >= cMax) cMax = allData[p][t];
+        if (allData[p][t] <= cMin) cMin = allData[p][t];
+      }
+      const cRange = cMax - cMin;
+
+      const showMax = useT1 ? cMax : tMax;
+      const showMin = useT1 ? cMin : tMin;
+      const showRange = useT1 ? cRange : tRange;
+      dispRanges.push(showRange);
+
+      const diffMax = useT1 && cMax !== tMax ? `<span class="err-diff">(正:${tMax})</span>` : "";
+      const diffMin = useT1 && cMin !== tMin ? `<span class="err-diff">(正:${tMin})</span>` : "";
+      const diffRng = useT1 && cRange !== tRange ? `<span class="err-diff">(正:${tRange})</span>` : "";
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td style="font-weight:bold;color:${COLORS[p]}">${NAMES[p]}</td>
+        <td>${showMax}${diffMax}</td>
+        <td>${showMin}${diffMin}</td>
+        <td><strong>${showRange}</strong>${diffRng}</td>
+        <td>${allData[p][turns]}個</td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    // 最大振れ幅 best_p
+    let bestRangeP = 0;
+    for (let p = 1; p < people; p++) {
+      if (dispRanges[p] > dispRanges[bestRangeP]) bestRangeP = p;
+    }
+    document.getElementById("stat-best-range").textContent =
+      `${NAMES[bestRangeP]} (${dispRanges[bestRangeP]})`;
+
+    // 最終所持数最大 best_p
+    let bestFinalP = 0;
+    for (let p = 1; p < people; p++) {
+      if (allData[p][turns] > allData[bestFinalP][turns]) bestFinalP = p;
+    }
+    document.getElementById("stat-best-final").textContent =
+      `${NAMES[bestFinalP]} (${allData[bestFinalP][turns]}個)`;
+  }
+
+  // Animation controls
+  function stopAnim() {
+    if (animId) {
+      clearInterval(animId);
+      animId = null;
+    }
+  }
+
+  document.getElementById("btn-play").addEventListener("click", () => {
+    stopAnim();
+    if (currentTurn >= turns) currentTurn = 0;
+    animId = setInterval(() => {
+      if (currentTurn < turns) {
+        currentTurn++;
+        document.getElementById("inp-current-turn").value = currentTurn;
+        document.getElementById("lbl-current-turn").textContent = currentTurn;
+        drawChart();
+      } else {
+        stopAnim();
+      }
+    }, 40);
+  });
+
+  document.getElementById("btn-step").addEventListener("click", () => {
+    stopAnim();
+    if (currentTurn < turns) {
+      currentTurn++;
+      document.getElementById("inp-current-turn").value = currentTurn;
+      document.getElementById("lbl-current-turn").textContent = currentTurn;
+      drawChart();
+    }
+  });
+
+  document.getElementById("btn-reset").addEventListener("click", () => {
+    stopAnim();
+    currentTurn = 0;
+    document.getElementById("inp-current-turn").value = 0;
+    document.getElementById("lbl-current-turn").textContent = 0;
+    drawChart();
+  });
+
+  document.getElementById("btn-all").addEventListener("click", () => {
+    stopAnim();
+    currentTurn = turns;
+    document.getElementById("inp-current-turn").value = turns;
+    document.getElementById("lbl-current-turn").textContent = turns;
+    drawChart();
+  });
+
+  document.getElementById("inp-current-turn").addEventListener("input", (e) => {
+    stopAnim();
+    currentTurn = parseInt(e.target.value, 10);
+    document.getElementById("lbl-current-turn").textContent = currentTurn;
+    drawChart();
+  });
+
+  ["inp-people", "inp-turns", "inp-snack"].forEach(id => {
+    document.getElementById(id).addEventListener("input", runSimulation);
+  });
+  document.getElementById("btn-rerun").addEventListener("click", runSimulation);
+  document.getElementById("chk-t1").addEventListener("change", updateStats);
+
+  // Tooltip on hover
+  canvas.addEventListener("mousemove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const padLeft = 44;
+    const padRight = 24;
+    const plotW = rect.width - padLeft - padRight;
+    const relX = e.clientX - rect.left - padLeft;
+    if (relX < 0 || relX > plotW) {
+      tooltip.style.display = "none";
+      return;
+    }
+    const t = Math.round((relX / plotW) * turns);
+    if (t > currentTurn) {
+      tooltip.style.display = "none";
+      return;
+    }
+    let html = `<strong>${t}回目</strong><br>`;
+    for (let p = 0; p < people; p++) {
+      html += `<span style="color:${COLORS[p]}">●</span> ${NAMES[p]}: ${allData[p][t]}個<br>`;
+    }
+    tooltip.innerHTML = html;
+    tooltip.style.display = "block";
+    tooltip.style.left = Math.min(rect.width - 140, e.clientX - rect.left + 12) + "px";
+    tooltip.style.top = "16px";
+  });
+  canvas.addEventListener("mouseleave", () => {
+    tooltip.style.display = "none";
+  });
+
+  // Code blanks data
+  const BLANKS = {
+    "ア": { ans: "turns - 1", exp: "【正解：0 (turns - 1)】0から始まって100回(turns回)繰り返すため、0〜99(turns - 1)まで繰り返します。" },
+    "イ": { ans: "candy + 1", exp: "【正解：0 (candy + 1)】乱数 r が 0.5 未満のときは表が出た扱いなので、お菓子を1個増やします。" },
+    "ウ": { ans: "candy - 1", exp: "【正解：1 (candy - 1)】乱数 r が 0.5 以上のときは裏が出た扱いなので、お菓子を1個減らします。" },
+    "エ": { ans: "candy", exp: "【正解：0 (candy)】そのターン終了時点の所持数 candy を配列 All_data[p] の末尾に追加します（破産時は0が追加され続けます）。" },
+    "オ": { ans: "turns - 1", exp: "【正解：0 (turns - 1)】図2と同じループ回数に揃えるため turns - 1 が入ります。" },
+    "カ": { ans: "P_max[p] - P_min[p]", exp: "【正解：1 (P_max[p] - P_min[p])】参加者 p の振れ幅は「各自の最大値 − 各自の最小値」で求めます。" },
+    "キ": { ans: "Range_v[best_p]", exp: "【正解：2 (Range_v[best_p])】暫定1位（best_p）の振れ幅よりも大きいかどうかを比較します。" },
+    "ケ": { ans: "All_data[p][turns] > All_data[best_p][turns]", exp: "【正解：1】最終ターン(turns回目)の所持数を、現在の暫定1位(best_p)の最終所持数と比較します。" }
+  };
+
+  const CODE_TABS = {
+    fig2: `(01) people = 5
+(02) turns = 100
+(03) start_snack = 10
+(04) All_data = [[], [], [], [], []]
+(05) p を 0 から people - 1 まで 1 ずつ増やしながら繰り返す：
+(06) │ 要素を追加(All_data[p], start_snack)
+(07) │ candy = start_snack
+(08) │ t を 0 から <button class="blank-btn" data-key="ア">ア</button> まで 1 ずつ増やしながら繰り返す：
+(09) │ │ もし candy > 0 ならば：
+(10) │ │ │ r = 乱数()
+(11) │ │ │ もし r < 0.5 ならば：
+(12) │ │ │ │ candy = <button class="blank-btn" data-key="イ">イ</button>
+(13) │ │ │ そうでなければ：
+(14) │ │ │ │ candy = <button class="blank-btn" data-key="ウ">ウ</button>
+(15) │ │ 要素を追加(All_data[p], <button class="blank-btn" data-key="エ">エ</button> )
+(16) 折れ線グラフを描く(All_data)`,
+
+    fig3: `(17) all_max = All_data[0][0]
+(18) all_min = All_data[0][0]
+(19) P_max = [0, 0, 0, 0, 0]
+(20) P_min = [0, 0, 0, 0, 0]
+(21) Range_v = [0, 0, 0, 0, 0]
+(22) p を 0 から people - 1 まで 1 ずつ増やしながら繰り返す：
+(23) │ t を 0 から <button class="blank-btn" data-key="オ">オ</button> まで 1 ずつ増やしながら繰り返す：
+(24) │ │ もし All_data[p][t] >= all_max ならば：
+(25) │ │ │ all_max = All_data[p][t]
+(26) │ │ もし All_data[p][t] <= all_min ならば：
+(27) │ │ │ all_min = All_data[p][t]
+(28) 表示する("全体最大：", all_max, "全体最小：", all_min)
+(29) p を 0 から people - 1 まで 1 ずつ増やしながら繰り返す：
+(30) │ P_max[p] = All_data[p][0]
+(31) │ P_min[p] = All_data[p][0]
+(32) │ t を 0 から <button class="blank-btn" data-key="オ">オ</button> まで 1 ずつ増やしながら繰り返す：
+(33) │ │ もし All_data[p][t] >= P_max[p] ならば：
+(34) │ │ │ P_max[p] = All_data[p][t]
+(35) │ │ もし All_data[p][t] <= P_min[p] ならば：
+(36) │ │ │ P_min[p] = All_data[p][t]
+(37) │ Range_v[p] = <button class="blank-btn" data-key="カ">カ</button>
+(38) best_p = 0
+(39) p を 1 から people - 1 まで 1 ずつ増やしながら繰り返す：
+(40) │ もし Range_v[p] > <button class="blank-btn" data-key="キ">キ</button> ならば：
+(41) │ │ best_p = p
+(42) 表示する("最大振れ幅：", Range_v[best_p])`,
+
+    fig4: `(38) best_p = 0
+(39) p を 1 から people - 1 まで 1 ずつ増やしながら繰り返す：
+(40) │ もし <button class="blank-btn" data-key="ケ">ケ</button> ならば：
+(41) │ │ best_p = p
+(42) 表示する("最終所持数の最大値：", All_data[best_p][turns])`
+  };
+
+  let currentTab = "fig2";
+  let allRevealed = false;
+
+  function renderCode() {
+    const container = document.getElementById("code-container");
+    container.innerHTML = `<pre class="code-block">${CODE_TABS[currentTab]}</pre>`;
+    container.querySelectorAll(".blank-btn").forEach(btn => {
+      const key = btn.dataset.key;
+      if (allRevealed) {
+        btn.classList.add("revealed");
+        btn.textContent = `${key}: ${BLANKS[key].ans}`;
+      }
+      btn.addEventListener("click", () => {
+        btn.classList.toggle("revealed");
+        if (btn.classList.contains("revealed")) {
+          btn.textContent = `${key}: ${BLANKS[key].ans}`;
+        } else {
+          btn.textContent = key;
+        }
+        document.getElementById("answer-note").textContent = BLANKS[key].exp;
+      });
+    });
+  }
+
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentTab = btn.dataset.tab;
+      renderCode();
+    });
+  });
+
+  document.getElementById("btn-reveal-all").addEventListener("click", () => {
+    allRevealed = !allRevealed;
+    renderCode();
+  });
+
+  window.addEventListener("resize", drawChart);
+  runSimulation();
+  renderCode();
+</script>
+</body>
+</html>
